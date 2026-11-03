@@ -34,11 +34,29 @@ function Console:DetachChat(frame)
         frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 60, 220)
         frame:SetSize(430, 200)
     end)
+    -- Entsperren, damit der Reiter des Spiels das Fenster ziehen darf.
+    if FCF_SetLocked then try(FCF_SetLocked, frame, false) end
     if FCF_SavePositionAndDimensions then try(FCF_SavePositionAndDimensions, frame) end
     if FCF_DockUpdate then try(FCF_DockUpdate) end
     if frame.isDocked then
         BugLab:AddEntry("BugLab:Console", L["CHAT_DETACH_FAILED"]:format(tostring(frame.isDocked), table.concat(errors, "; ")), "WARN")
     end
+end
+
+-- Das Fenster lässt sich über die eigenen Bedienelemente verschieben (Reiter und Käfer): das Spiel verschiebt Chatfenster
+-- nur am eigenen Reiter, und das ist gesperrt oder verdeckt, wenn das Fenster "gesperrt" ist.
+local function MakeDraggable(handle, frame)
+    handle:RegisterForDrag("LeftButton")
+    handle:SetScript("OnDragStart", function()
+        pcall(function()
+            frame:SetMovable(true)
+            frame:StartMoving()
+        end)
+    end)
+    handle:SetScript("OnDragStop", function()
+        pcall(function() frame:StopMovingOrSizing() end)
+        if FCF_SavePositionAndDimensions then pcall(FCF_SavePositionAndDimensions, frame) end
+    end)
 end
 
 -- Benennt ein Fenster um und aktualisiert den Text seines Reiters (je nach Version reicht FCF_SetWindowName nicht).
@@ -90,6 +108,7 @@ function Console:GetChatFrame()
             return nil
         end
         frame = created
+        if FCF_SetLocked then pcall(FCF_SetLocked, frame, false) end
     end
     if frame and not self.chatClean then
         if ChatFrame_RemoveAllMessageGroups then ChatFrame_RemoveAllMessageGroups(frame) end
@@ -136,6 +155,7 @@ function Console:AddHistoryButton(frame)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    MakeDraggable(button, frame)
     button:SetScript("OnClick", function()
         BugLab:ShowWindow()
         BugLab:SelectTab("Console")
@@ -162,6 +182,7 @@ function Console:AddChatTabs(frame)
         tab.text:SetAllPoints()
         tab.kind = kind
         tab:SetScript("OnClick", function() self:SetChatKind(kind) end)
+        MakeDraggable(tab, frame)
         self.chatTabs[kind] = tab
         previous = tab
     end

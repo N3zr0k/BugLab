@@ -45,7 +45,22 @@ local function GetOptions()
                         type = "toggle", order = 1, width = "full",
                         name = L["OPT_DEBUG"], desc = L["OPT_DEBUG_DESC"],
                         get = function() return BugLab.db.profile.debug end,
-                        set = function(_, v) BugLab.db.profile.debug = v end,
+                        set = function(_, v)
+                            BugLab.db.profile.debug = v
+                            LibStub("AceConfigRegistry-3.0"):NotifyChange("BugLab")
+                        end,
+                    },
+                    clearAll = {
+                        type = "execute", order = 2, width = "double",
+                        name = L["OPT_CLEAR_ALL"], desc = L["OPT_CLEAR_ALL_DESC"],
+                        confirm = true, confirmText = L["OPT_CLEAR_ALL_CONFIRM"],
+                        hidden = function() return not BugLab.db.profile.debug end,
+                        func = function()
+                            local removed = BugLab:ClearAllHistory()
+                            local console = BugLab:GetModule("Console", true)
+                            if console and console.RefreshHistory and console.view then console:RefreshHistory() end
+                            BugLab:Print(L["OPT_CLEAR_ALL_DONE"]:format(removed))
+                        end,
                     },
                     reloadHotkey = {
                         type = "toggle", order = 3, width = "full",

@@ -566,6 +566,22 @@ def run(locale):
     assert "61afef" in out, out
     lua.execute('BugLab:SetAddonStyle("StyleAddon", nil)')
     assert lua.eval('BugLab:GetAddonStyle("StyleAddon")') is None
+    # Debug-Option "Alles löschen": nur sichtbar bei Debug, löscht beide Historien.
+    lua.execute('BugLab:Log("T", "a"); BugLab:AddEntry("T", "b", "INFO", "probe")')
+    opts = lua.eval('''function()
+        local t = LibStub("AceConfigRegistry-3.0"):GetOptionsTable("BugLab", "dialog", "test-1.0")
+        local o = t.args.general.args.clearAll
+        BugLab.db.profile.debug = false
+        local hiddenOff = o.hidden()
+        BugLab.db.profile.debug = true
+        local hiddenOn = o.hidden()
+        o.func()
+        BugLab.db.profile.debug = false
+        return tostring(hiddenOff) .. "|" .. tostring(hiddenOn) .. "|" .. #BugLab.db.global.history .. "|" .. #BugLab.db.global.probeHistory
+    end''')()
+    assert opts == "true|false|0|0", opts
+    # Retail-Erkennung: im Test (keine Projekt-ID als Zahl) ist es nicht Retail; Blizzard-Änderung dann standardmäßig an.
+    assert lua.eval('BugLab.isRetail') is False
     # Lua-Syntaxfärbung: Schlüsselwörter, Strings, Zahlen, Kommentare, Aufrufe; "|" wird verdoppelt; Zeichen bleiben erhalten.
     lua.execute("HL = BugLab:HighlightLua('local x = 5 -- Zahl\\nprint(\"a|b\", x) return nil [[l\\nang]]')")
     hl = lua.eval("HL")

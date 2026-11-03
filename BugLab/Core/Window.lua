@@ -40,6 +40,13 @@ local FRAME = {
 }
 local PLAIN_TOPLEFT = "UI-Frame-Metal-CornerTopLeft" -- ohne Portrait, für Popups
 local LOGO_SIZE, LOGO_DX, LOGO_DY = 52.5, -9.5, 11 -- relativ zur Mitte der Portraitecke
+-- Retail zeichnet die Rahmenatlanten etwas anders als Forever: der Portraitring sitzt mittig in seiner Ecke, und die linke
+-- Kante hängt an der breiteren Portraitecke. Werte aus einem Retail-Screenshot gemessen (UI-Skalierung herausgerechnet).
+local RETAIL = { logoDX = 0, logoDY = 0, leftEdgeDX = 8, tabDX = -11, bgBottom = -10, gripX = 0, gripY = -12 }
+if BugLab.isRetail then
+    LOGO_DX, LOGO_DY = RETAIL.logoDX, RETAIL.logoDY
+    GRIP_X, GRIP_Y = RETAIL.gripX, RETAIL.gripY
+end
 local TITLE_Y, TAGLINE_DY = -3, -18 -- Name mittig in der Titelzeile, Beschreibung darunter
 local CONTENT_TOP, CONTENT_SIDE, CONTENT_BOTTOM = 74, 17, 40 -- eine Zeile Abstand unter der Beschreibung
 local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -227,7 +234,7 @@ local function BuildMetalFrame(window, plain)
     bg:SetHorizTile(true)
     bg:SetVertTile(true)
     bg:SetPoint("TOPLEFT", 2, -2)
-    bg:SetPoint("BOTTOMRIGHT", -2, -2) -- 4 px tiefer, bis unter den Rahmen
+    bg:SetPoint("BOTTOMRIGHT", -2, BugLab.isRetail and not plain and RETAIL.bgBottom or -2) -- bis unter den Rahmen
 
     if C_Texture.GetAtlasInfo(FRAME.streaks) then
         local streaks = Tex("BACKGROUND", -6)
@@ -247,16 +254,17 @@ local function BuildMetalFrame(window, plain)
     end
 
     -- Kanten füllen den Raum zwischen den Ecken, gekachelt in ihrer Laufrichtung.
-    local function Edge(atlas, horizontal, a, aPoint, b, bPoint)
+    local function Edge(atlas, horizontal, a, aPoint, b, bPoint, dx)
         local tex = Tex("OVERLAY", 1)
         tex:SetAtlas(atlas, true)
         if horizontal then tex:SetHorizTile(true) else tex:SetVertTile(true) end
-        tex:SetPoint(aPoint[1], a, aPoint[2], 0, 0)
-        tex:SetPoint(bPoint[1], b, bPoint[2], 0, 0)
+        tex:SetPoint(aPoint[1], a, aPoint[2], dx or 0, 0)
+        tex:SetPoint(bPoint[1], b, bPoint[2], dx or 0, 0)
     end
     Edge(FRAME.top, true, corners.tl, { "TOPLEFT", "TOPRIGHT" }, corners.tr, { "BOTTOMRIGHT", "BOTTOMLEFT" })
     Edge(FRAME.bottom, true, corners.bl, { "TOPLEFT", "TOPRIGHT" }, corners.br, { "BOTTOMRIGHT", "BOTTOMLEFT" })
-    Edge(FRAME.left, false, corners.tl, { "TOPLEFT", "BOTTOMLEFT" }, corners.bl, { "BOTTOMRIGHT", "TOPRIGHT" })
+    Edge(FRAME.left, false, corners.tl, { "TOPLEFT", "BOTTOMLEFT" }, corners.bl, { "BOTTOMRIGHT", "TOPRIGHT" },
+        BugLab.isRetail and not plain and RETAIL.leftEdgeDX or 0)
     Edge(FRAME.right, false, corners.tr, { "TOPLEFT", "BOTTOMLEFT" }, corners.br, { "BOTTOMRIGHT", "TOPRIGHT" })
     return corners.tl
 end
@@ -492,7 +500,7 @@ function BugLab:RefreshWindow()
     for i, name in ipairs(visible) do
         local tab = window.tabs[name]
         tab:ClearAllPoints()
-        tab:SetPoint("TOPLEFT", window, "TOPRIGHT", tab.skinned == true and 0 or 10, -tabOffset(tab, i))
+        tab:SetPoint("TOPLEFT", window, "TOPRIGHT", (tab.skinned == true and 0 or 10) + (BugLab.isRetail and RETAIL.tabDX or 0), -tabOffset(tab, i))
         tab:Show()
     end
 

@@ -3,22 +3,13 @@
 #   alpha   -> GitHub-Prerelease, kein CurseForge
 #   beta    -> GitHub-Release (Beta) und CurseForge-Beta
 #   (keine) -> GitHub-Release und CurseForge-Release
-# Benötigt: nur das GitHub-Secret CF_API_KEY.
-# Spielversionen werden aus ## Interface in der BugLab.toc gelesen;
-# die passenden CurseForge-IDs ermittelt die Game Versions API beim Upload.
+# Benötigt: Secret CURSEFORGE_API_TOKEN, Repository-Variable CURSEFORGE_GAME_VERSION_ID (Spielversions-ID der Forever-Beta; für Retail zusätzlich die Retail-ID, mehrere durch Komma getrennt, z. B. "1234,5678").
 name: CI
 
 on:
   push:
     branches: ["**"]
   pull_request:
-  workflow_dispatch:
-    inputs:
-      retry_curseforge:
-        description: 'CurseForge-Upload für bestehendes Beta-/Final-Release wiederholen'
-        required: false
-        type: boolean
-        default: false
 
 env:
   ADDON: BugLab
@@ -30,10 +21,9 @@ jobs:
     outputs:
       version: ${{ steps.toc.outputs.version }}
       stage: ${{ steps.toc.outputs.stage }}
-      game_versions: ${{ steps.toc.outputs.game_versions }}
     steps:
       - uses: actions/checkout@v4
-      # Die TOC ist die einzige Quelle für Addon- und Client-Versionen.
+      # Die TOC ist die einzige Quelle der Version.
       - id: toc
         run: |
           VERSION=$(sed -n 's/^## Version:[[:space:]]*//p' "$ADDON/$ADDON.toc" | tr -d '\r')
@@ -44,31 +34,8 @@ jobs:
             *-*)       echo "Unbekannte Stufe in $VERSION"; exit 1 ;;
             *)         STAGE=release ;;
           esac
-          # ## Interface: 16001 -> 1.60.1, 120105 -> 12.1.5 usw.
-          # Mehrere Interface-Nummern (Kommaliste) werden vollständig berücksichtigt.
-          INTERFACES=$(sed -nE 's/^##[[:space:]]*Interface[[:space:]]*:[[:space:]]*([^#]*).*/\1/p' "$ADDON/$ADDON.toc" | tr -d '[:space:]')
-          if [ -z "$INTERFACES" ]; then
-            echo "::error::## Interface fehlt in $ADDON/$ADDON.toc"
-            exit 1
-          fi
-          IFS=',' read -r -a IDS <<< "$INTERFACES"
-          VERSION_NAMES=()
-          for iface in "${IDS[@]}"; do
-            if ! [[ "$iface" =~ ^[0-9]{5,6}$ ]]; then
-              echo "::error::Ungültige Interface-Nummer in der TOC: $iface"
-              exit 1
-            fi
-            number=$((10#$iface))
-            major=$((number / 10000))
-            minor=$(((number % 10000) / 100))
-            patch=$((number % 100))
-            VERSION_NAMES+=("$major.$minor.$patch")
-          done
-          GAME_VERSION_NAMES=$(IFS=,; echo "${VERSION_NAMES[*]}")
-          echo "TOC Interfaces: $INTERFACES -> CurseForge-Spielversionen: $GAME_VERSION_NAMES"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "stage=$STAGE" >> "$GITHUB_OUTPUT"
-          echo "game_versions=$GAME_VERSION_NAMES" >> "$GITHUB_OUTPUT"
 
   lint:
     runs-on: ubuntu-latest
@@ -104,7 +71,7 @@ jobs:
   # Tag + Release, nur auf dem Standardbranch und nur, wenn die TOC-Version neu ist.
   release:
     needs: [version, lint, test, package]
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -135,65 +102,28 @@ jobs:
           gh release create "$TAG" "${ADDON}_${VERSION}.zip" --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.md $FLAGS
           echo "created=true" >> "$GITHUB_OUTPUT"
 
-  # CurseForge: automatisch bei neuen beta/final Releases; Retry manuell via Actions.
+  # CurseForge: nur beta und final, nur wenn dieser Lauf ein neues Release erstellt hat.
   curseforge:
     needs: [version, release]
-    if: >-
-      needs.release.result == 'success' &&
-      needs.version.outputs.stage != 'alpha' &&
-      (needs.release.outputs.created == 'true' ||
-       (github.event_name == 'workflow_dispatch' && inputs.retry_curseforge == true))
+    if: needs.release.outputs.created == 'true' && needs.version.outputs.stage != 'alpha'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     env:
       VERSION: ${{ needs.version.outputs.version }}
       STAGE: ${{ needs.version.outputs.stage }}
-      GAME_VERSION_NAMES: ${{ needs.version.outputs.game_versions }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      # Immer das ZIP aus dem GitHub-Release nutzen, damit Retry exakt dasselbe Paket hochlädt.
-      - name: Download GitHub release asset
-        run: gh release download "v$VERSION" --pattern "${ADDON}_${VERSION}.zip" --dir . --clobber
-      - name: Upload to CurseForge
-        env:
-          CURSEFORGE_API_TOKEN: ${{ secrets.CF_API_KEY }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: addon-zip
+      - env:
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          GAME_VERSION_ID: ${{ vars.CURSEFORGE_GAME_VERSION_ID }}
         run: |
-          if [ -z "$CURSEFORGE_API_TOKEN" ]; then
-            echo "::error::GitHub Secret CF_API_KEY fehlt"
-            exit 1
-          fi
-          # CurseForge nutzt eigene IDs. Diese bei jedem Upload anhand der TOC-Versionen
-          # dynamisch auflösen, statt eine Repository-Variable vorauszusetzen.
-          curl --fail-with-body -sS --retry 3 \
-            --header "X-Api-Token: $CURSEFORGE_API_TOKEN" \
-            --output game-versions.json \
-            "https://wow.curseforge.com/api/game/versions"
-          if ! jq -e 'type == "array"' game-versions.json > /dev/null; then
-            echo "::error::CurseForge hat keine gültige Liste von Spielversionen geliefert"
-            exit 1
-          fi
-          RESOLVED=$(jq -c --arg names "$GAME_VERSION_NAMES" '
-            ($names | split(",") | unique) as $wanted |
-            [.[] | select(.name as $n | $wanted | index($n) != null) | {name, id}] as $matches |
-            {ids: ($matches | map(.id) | unique), missing: ($wanted - ($matches | map(.name)))}
-          ' game-versions.json)
-          MISSING=$(jq -r '.missing | join(", ")' <<< "$RESOLVED")
-          if [ -n "$MISSING" ]; then
-            echo "::error::Für folgende TOC-Spielversionen fehlt eine Zuordnung bei CurseForge: $MISSING"
-            exit 1
-          fi
-          GAME_VERSION_IDS=$(jq -c '.ids' <<< "$RESOLVED")
-          if [ "$GAME_VERSION_IDS" = '[]' ]; then
-            echo "::error::Keine CurseForge-Game-Version-ID gefunden"
-            exit 1
-          fi
-          echo "TOC-Spielversionen: $GAME_VERSION_NAMES -> CurseForge-IDs: $GAME_VERSION_IDS"
+          test -n "$CURSEFORGE_API_TOKEN" && test -n "$GAME_VERSION_ID" || { echo "CurseForge-Zugangsdaten fehlen"; exit 1; }
           NOTES=$(awk -v v="## $VERSION" '$0 ~ "^## " { p = ($0 == v) } p && $0 != v' CHANGELOG.md)
           TYPE=release; [ "$STAGE" = "beta" ] && TYPE=beta
-          jq -n --arg notes "$NOTES" --arg name "$ADDON $VERSION" --arg type "$TYPE" --argjson gv "$GAME_VERSION_IDS" \
-            '{changelog:$notes, changelogType:"markdown", displayName:$name, gameVersions:$gv, releaseType:$type}' > metadata.json
-          curl --fail-with-body -sS --retry 3 --request POST --header "X-Api-Token: $CURSEFORGE_API_TOKEN" \
+          jq -n --arg notes "$NOTES" --arg name "$ADDON $VERSION" --arg type "$TYPE" --arg gv "$GAME_VERSION_ID" \
+            '{changelog:$notes, changelogType:"markdown", displayName:$name, gameVersions:($gv | split(",") | map(gsub("[[:space:]]"; "") | tonumber)), releaseType:$type}' > metadata.json
+          curl -fsS --request POST --header "X-Api-Token: $CURSEFORGE_API_TOKEN" \
                --form "metadata=<metadata.json" --form "file=@${ADDON}_${VERSION}.zip" \
                "https://wow.curseforge.com/api/projects/$CURSEFORGE_PROJECT_ID/upload-file"

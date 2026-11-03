@@ -1,6 +1,22 @@
 # Changelog
 
+## 0.1.52-beta.1
+- Retail: the resize grip sits lower (8 units) and 2 units further right so it lies in the bottom-right corner of the frame.
+
+## 0.1.51-beta.1
+- Retail: the side tabs on the right are moved 11 units left so they touch the window frame, and the window background reaches down to the bottom frame edge (8 units lower). Only applied when `BugLab.isRetail`; Forever is unchanged.
+
+## 0.1.50-beta.1
+- Retail: the window logo sits centered in the portrait ring and the left frame edge is moved 8 units right so it lines up with the body (values measured from a Retail screenshot; only applied when `BugLab.isRetail`).
+- Chat: the BugLab chat window can be moved again. It is unlocked when it is created or detached, and it can also be dragged by its own tabs (BugLab:Debug / BugLab:Probes) and the beetle; the position is saved. A click on them works as before.
+
+## 0.1.49-beta.1
+- Retail: TOC `## Interface: 120105, 16001` (Retail and Forever from one package). New `BugLab.isRetail` (detected from `WOW_PROJECT_ID`). Under Retail the option "Change Blizzard elements in the Inspector" is off by default (more protected frames, Edit Mode taint). Untested on Retail so far.
+- CI: `CURSEFORGE_GAME_VERSION_ID` may hold several IDs separated by commas, so one upload covers Forever and Retail.
+- Options: while debug output is on, a "Delete everything" button appears under Debug. After confirmation it deletes the whole Console and Probe history.
+
 ## 0.1.48-beta.2
+- README: module table and description brought up to date (all modules, commands, options, section for addon developers).
 - Tests: the version display test accepts alpha, beta and rc.
 
 ## 0.1.48-beta.1

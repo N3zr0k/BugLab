@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 120105, 16001
 ## Title: |cff808080{|r|cffffffffBug|r|cff66bbffLab|r|cff808080}|r
 ## Notes: Debugging- und Analysewerkzeug für Addon-Entwickler (Console, Inspector, Gallery, Probe, Database).
 ## Notes-enUS: Debugging and analysis toolkit for addon developers (Console, Inspector, Gallery, Probe, Database).
@@ -6,7 +6,7 @@
 ## Category-deDE: Entwicklungstools
 ## X-Category: Development Tools
 ## Author: N3zr0k
-## Version: 0.1.48-beta.2
+## Version: 0.1.52-beta.1
 ## IconTexture: Interface\AddOns\BugLab\Media\BugLab_Logo_RoundedCorners_128
 ## SavedVariables: BugLabSettings
 ## X-License: All Rights Reserved

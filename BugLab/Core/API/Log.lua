@@ -214,6 +214,11 @@ end
 
 -- Ohne Argument wird die ganze Historie gelöscht, mit Quelle nur deren Einträge (wie im Filter, "MeinAddon" umfasst
 -- auch "MeinAddon:..."). Gibt die Zahl der gelöschten Einträge zurück.
+-- Löscht beide Historien (Console und Probes) vollständig; gibt die Anzahl der Zeilen zurück.
+function BugLab:ClearAllHistory()
+    return self:ClearHistory(nil, "console") + self:ClearHistory(nil, "probe")
+end
+
 function BugLab:ClearHistory(source, kind)
     local history = History(self, kind)
     if not history then return 0 end

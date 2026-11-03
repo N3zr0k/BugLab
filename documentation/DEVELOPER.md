@@ -5,7 +5,7 @@
 - Version und Infos werden aus der TOC gelesen (`BugLab:GetMeta(field)`).
 - Globales Addon-Objekt: `BugLab` (AceAddon, AceEvent, AceConsole). Datenbank: `BugLab.db` (AceDB, SavedVariable `BugLabSettings`).
 
-## API (Stand 0.1.48-beta.2)
+## API (Stand 0.1.52-beta.1)
 Console-API ausführlich: `CONSOLE_API.md`, Probe-API: `PROBE_API.md`.
 
 | Funktion | Beschreibung |
@@ -58,5 +58,8 @@ Auf dem Standardbranch erstellt die Pipeline zusätzlich ein Release, wenn die T
 | `x.y.z-beta.N` | Release (Beta) | Beta |
 | `x.y.z` | Release | Release |
 
-Die Release-Beschreibung ist der Abschnitt der Version aus `CHANGELOG.md`. Für den CurseForge-Upload braucht das Repository das Secret `CURSEFORGE_API_TOKEN` und die Variable `CURSEFORGE_GAME_VERSION_ID` (ID der Forever-Beta-Spielversion).
+Die Release-Beschreibung ist der Abschnitt der Version aus `CHANGELOG.md`. Für den CurseForge-Upload braucht das Repository das Secret `CURSEFORGE_API_TOKEN` und die Variable `CURSEFORGE_GAME_VERSION_ID` (ID der Forever-Beta-Spielversion; für Retail zusätzlich die Retail-ID, mehrere durch Komma getrennt).
 
+## Retail und Forever
+
+Ein Paket für beide Clients: `## Interface: 120105, 16001`. `BugLab.isRetail` (aus `WOW_PROJECT_ID`) nur dort verwenden, wo sich das Verhalten unterscheidet; sonst Funktionen erkennen (`C_AddOns`, `Settings`, `DropdownButton`) statt die Version abzufragen. Unter Retail ist die Option `inspectBlizzard` (Blizzard-Elemente im Inspector ändern) standardmäßig aus. Retail ist bisher nicht ingame getestet.

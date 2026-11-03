@@ -27,6 +27,11 @@ BugLab.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 -- Kategoriename in den Einstellungen: Symbol als Texturcode vor dem farbigen Namen (die Liste kennt kein eigenes Icon-Feld).
 BugLab.OPTIONS_NAME = "|T" .. BugLab.MEDIA_PATH .. "BugLab_Beetle_Outlined_32:16:16|t " .. BugLab.NAME_COLORED
 
+-- Retail (Mainline) oder Forever/Classic: ein gemeinsamer TOC (Interface 120105, 16001), Funktionen werden erkannt.
+-- Nur dort abfragen, wo sich das Verhalten wirklich unterscheidet.
+BugLab.isRetail = type(WOW_PROJECT_ID) == "number" and type(WOW_PROJECT_MAINLINE) == "number"
+    and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+
 -- Reihenfolge = Anzeige in der Übersicht. Tabelle wird von den Modulen nicht verändert.
 BugLab.MODULES = { "Console", "Inspector", "Gallery", "Probe", "Database" }
 
@@ -34,7 +39,7 @@ local DB_DEFAULTS = {
     profile = {
         debug = false,
         reloadHotkey = true,
-        inspectBlizzard = true, -- Inspector darf auch Blizzard-Elemente verändern (Taint-Risiko, nur bis /reload)
+        inspectBlizzard = not BugLab.isRetail, -- Inspector darf Blizzard-Elemente verändern (Taint-Risiko, nur bis /reload); unter Retail aus
         historyDays = 30, -- Aufbewahrung der Console-Historie
         logRateLimit = 30, -- Zeilen pro Sekunde und Quelle, 0 = keine Drosselung
         chatFontSize = { console = 12, probe = 12 }, -- Schriftgröße des BugLab-Chatfensters je Log
