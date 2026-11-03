@@ -5,7 +5,7 @@
 - Version und Infos werden aus der TOC gelesen (`BugLab:GetMeta(field)`).
 - Globales Addon-Objekt: `BugLab` (AceAddon, AceEvent, AceConsole). Datenbank: `BugLab.db` (AceDB, SavedVariable `BugLabSettings`).
 
-## API (Stand 0.1.52-beta.1)
+## API (Stand 0.1.53-beta.1)
 Console-API ausführlich: `CONSOLE_API.md`, Probe-API: `PROBE_API.md`.
 
 | Funktion | Beschreibung |
@@ -58,7 +58,7 @@ Auf dem Standardbranch erstellt die Pipeline zusätzlich ein Release, wenn die T
 | `x.y.z-beta.N` | Release (Beta) | Beta |
 | `x.y.z` | Release | Release |
 
-Die Release-Beschreibung ist der Abschnitt der Version aus `CHANGELOG.md`. Für den CurseForge-Upload braucht das Repository das Secret `CURSEFORGE_API_TOKEN` und die Variable `CURSEFORGE_GAME_VERSION_ID` (ID der Forever-Beta-Spielversion; für Retail zusätzlich die Retail-ID, mehrere durch Komma getrennt).
+Die Release-Beschreibung ist der Abschnitt der Version aus `CHANGELOG.md`. Für den CurseForge-Upload braucht das Repository nur das Secret `CURSEFORGE_API_TOKEN`. Die Spielversionen liest der Workflow aus `## Interface:` der TOC (120105 wird 12.1.5) und löst sie über die CurseForge-API in IDs auf. Optional überschreibt die Variable `CURSEFORGE_GAME_VERSION_ID` (IDs kommagetrennt) die Erkennung.
 
 ## Retail und Forever
 

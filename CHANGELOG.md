@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.53-beta.1
+- CI: the CurseForge game versions are read from the TOC `## Interface:` line (120105 becomes 12.1.5) and resolved to IDs through the CurseForge API. The repository variable `CURSEFORGE_GAME_VERSION_ID` is now optional and only overrides the detection.
+
 ## 0.1.52-beta.1
 - Retail: the resize grip sits lower (8 units) and 2 units further right so it lies in the bottom-right corner of the frame.
 

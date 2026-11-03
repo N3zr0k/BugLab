@@ -3,7 +3,8 @@
 #   alpha   -> GitHub-Prerelease, kein CurseForge
 #   beta    -> GitHub-Release (Beta) und CurseForge-Beta
 #   (keine) -> GitHub-Release und CurseForge-Release
-# Benötigt: Secret CURSEFORGE_API_TOKEN, Repository-Variable CURSEFORGE_GAME_VERSION_ID (Spielversions-ID der Forever-Beta; für Retail zusätzlich die Retail-ID, mehrere durch Komma getrennt, z. B. "1234,5678").
+# Benötigt: Secret CURSEFORGE_API_TOKEN. Die Spielversionen werden aus "## Interface:" der TOC gelesen (120105 -> 12.1.5) und über die CurseForge-API in IDs aufgelöst.
+# Optional: Repository-Variable CURSEFORGE_GAME_VERSION_ID (IDs kommagetrennt) überschreibt die Erkennung.
 name: CI
 
 on:
@@ -119,7 +120,19 @@ jobs:
           CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
           GAME_VERSION_ID: ${{ vars.CURSEFORGE_GAME_VERSION_ID }}
         run: |
-          test -n "$CURSEFORGE_API_TOKEN" && test -n "$GAME_VERSION_ID" || { echo "CurseForge-Zugangsdaten fehlen"; exit 1; }
+          test -n "$CURSEFORGE_API_TOKEN" || { echo "Secret CURSEFORGE_API_TOKEN fehlt"; exit 1; }
+          if [ -z "$GAME_VERSION_ID" ]; then
+            # Spielversionen aus der TOC: Interface 120105 -> 12.1.5
+            curl -fsS --header "X-Api-Token: $CURSEFORGE_API_TOKEN" "https://wow.curseforge.com/api/game/versions" > gameversions.json
+            GAME_VERSION_ID=""
+            for IFACE in $(grep -m1 -i '^## Interface:' BugLab/BugLab.toc | cut -d: -f2 | tr ',' ' '); do
+              NAME="$((IFACE / 10000)).$(((IFACE / 100) % 100)).$((IFACE % 100))"
+              ID=$(jq -r --arg n "$NAME" '[.[] | select(.name == $n)] | first | .id // empty' gameversions.json)
+              if [ -z "$ID" ]; then echo "Keine CurseForge-Spielversion für Interface $IFACE ($NAME) gefunden"; exit 1; fi
+              echo "Interface $IFACE -> $NAME -> ID $ID"
+              GAME_VERSION_ID="${GAME_VERSION_ID:+$GAME_VERSION_ID,}$ID"
+            done
+          fi
           NOTES=$(awk -v v="## $VERSION" '$0 ~ "^## " { p = ($0 == v) } p && $0 != v' CHANGELOG.md)
           TYPE=release; [ "$STAGE" = "beta" ] && TYPE=beta
           jq -n --arg notes "$NOTES" --arg name "$ADDON $VERSION" --arg type "$TYPE" --arg gv "$GAME_VERSION_ID" \
