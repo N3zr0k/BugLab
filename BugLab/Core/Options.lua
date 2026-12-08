@@ -101,6 +101,35 @@ local function GetOptions()
                         get = function() return BugLab.db.profile.inspectBlizzard end,
                         set = function(_, v) BugLab.db.profile.inspectBlizzard = v end,
                     },
+                    captureHeader = { type = "header", order = 20, name = L["OPT_CAPTURE_HEADER"] },
+                    captureErrors = {
+                        type = "toggle", order = 21, width = "full",
+                        name = L["OPT_CAPTURE_ERRORS"], desc = L["OPT_CAPTURE_ERRORS_DESC"],
+                        get = function() return BugLab.db.profile.capture.errors end,
+                        set = function(_, v) BugLab.db.profile.capture.errors = v end,
+                    },
+                    captureChat = {
+                        type = "toggle", order = 22, width = "full",
+                        name = L["OPT_CAPTURE_CHAT"], desc = L["OPT_CAPTURE_CHAT_DESC"],
+                        get = function() return BugLab.db.profile.capture.chat end,
+                        set = function(_, v) BugLab.db.profile.capture.chat = v end,
+                    },
+                    captureFilters = {
+                        type = "input", multiline = 4, order = 23, width = "full",
+                        name = L["OPT_CAPTURE_FILTERS"], desc = L["OPT_CAPTURE_FILTERS_DESC"],
+                        disabled = function() return not BugLab.db.profile.capture.chat end,
+                        get = function() return BugLab.db.profile.capture.filters end,
+                        set = function(_, v) BugLab.db.profile.capture.filters = v end,
+                    },
+                    captureAdapters = {
+                        type = "input", multiline = 4, order = 24, width = "full",
+                        name = L["OPT_CAPTURE_ADAPTERS"], desc = L["OPT_CAPTURE_ADAPTERS_DESC"],
+                        get = function() return BugLab.db.profile.capture.adapters end,
+                        set = function(_, v)
+                            BugLab.db.profile.capture.adapters = v
+                            BugLab:ApplyAdapters()
+                        end,
+                    },
                     minimap = {
                         type = "toggle", order = 2, width = "full",
                         name = L["OPT_MINIMAP"], desc = L["OPT_MINIMAP_DESC"],

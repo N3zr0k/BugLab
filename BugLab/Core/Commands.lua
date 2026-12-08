@@ -24,8 +24,8 @@ end
 
 function BugLab:PrintHelp()
     self:Print(L["HELP_HEADER"])
-    DEFAULT_CHAT_FRAME:AddMessage("  |cff66bbff/buglab|r, |cff66bbff/bl|r |cff999999- " .. L["HELP_WINDOW"] .. "|r")
-    DEFAULT_CHAT_FRAME:AddMessage("  |cff66bbff/buglab pick|r |cff999999- " .. L["HELP_PICK"] .. "|r")
-    DEFAULT_CHAT_FRAME:AddMessage("  |cff66bbff/buglab probe|r |cff999999- " .. L["HELP_PROBE"] .. "|r")
-    DEFAULT_CHAT_FRAME:AddMessage("  |cff66bbff/buglab help|r, |cff66bbff/buglab hilfe|r |cff999999- " .. L["HELP_HELP"] .. "|r")
+    BugLab:ChatPrint("  |cff66bbff/buglab|r, |cff66bbff/bl|r |cff999999- " .. L["HELP_WINDOW"] .. "|r")
+    BugLab:ChatPrint("  |cff66bbff/buglab pick|r |cff999999- " .. L["HELP_PICK"] .. "|r")
+    BugLab:ChatPrint("  |cff66bbff/buglab probe|r |cff999999- " .. L["HELP_PROBE"] .. "|r")
+    BugLab:ChatPrint("  |cff66bbff/buglab help|r, |cff66bbff/buglab hilfe|r |cff999999- " .. L["HELP_HELP"] .. "|r")
 end

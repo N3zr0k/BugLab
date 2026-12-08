@@ -171,7 +171,7 @@ function BugLab:HandleProbeCommand(text)
         self:Print(L["PROBE_LIST_HEADER"])
         for _, name in ipairs(self:GetProbeAddons()) do
             for _, def in ipairs(self:GetProbes(name)) do
-                DEFAULT_CHAT_FRAME:AddMessage(string.format("  |cff66bbff%s %s|r |cff999999- %s|r", name, def.key, def.title))
+                BugLab:ChatPrint(string.format("  |cff66bbff%s %s|r |cff999999- %s|r", name, def.key, def.title))
             end
         end
         return

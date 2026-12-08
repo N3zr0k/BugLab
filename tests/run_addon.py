@@ -287,6 +287,45 @@ def run(locale):
     assert lua.eval('#BugLab:GetHistory()') >= 0
     lua.execute('BugLab:ClearHistory(); local a = BugLab:GetLogger("Ank"); a:Announce({ version = "1.2", debug = true }); a:Announce({ version = "9" })')
     assert lua.eval('#BugLab:GetHistory()') == 1 and "1.2" in lua.eval('BugLab:GetHistory()[1].m'), "announce"
+    # Einsammeln von außen: Filter (Text, Lua-Muster, Ausschluss), Quelle aus der Zeile, keine Doppelungen zur API,
+    # Lua-Fehler mit Aufrufkette, Adapter für fremde Logger.
+    mf = lua.eval('function(l, f) return BugLab:MatchesCaptureFilter(l, f) end')
+    assert mf("|cff00ff00DEBUG|r: x", "debug") and not mf("hallo", "debug") and mf("Hallo Welt", "welt\n# Kommentar")
+    assert mf("zahl 42", "lua:%d+") and not mf("Zahl", "lua:%d+") and not mf("debugprofile", "debug\n-debugprofile")
+    assert not mf("alles", "")
+    assert lua.eval('(select(1, BugLab:SplitChatLine("[MeinAddon] debug eins")))') == "MeinAddon"
+    assert lua.eval('(select(2, BugLab:SplitChatLine("Foo: debug zwei")))') == "debug zwei"
+    assert lua.eval('(select(1, BugLab:SplitChatLine("irgendein debug")))') == "Chat"
+    lua.execute('BugLab:ClearHistory(); BugLab.db.profile.logRateLimit = 0; BugLab.db.profile.capture.chat = true; BugLab.db.profile.capture.filters = "debug"')
+    lua.execute('BugLab:OnChatLine("[Fremd] Debug: aus print"); BugLab:OnChatLine("kein Treffer")')
+    assert lua.eval('#BugLab:GetHistory()') == 1 and lua.eval('BugLab:GetHistory()[1].s') == "Fremd"
+    # Kam die Zeile schon über die API, wird sie aus dem Chat nicht noch einmal aufgenommen (auch mit Präfix).
+    lua.execute('BugLab:ClearHistory(); BugLab:Log("Fremd", "debug doppelt"); BugLab:OnChatLine("|cff999999[Fremd] debug doppelt|r")')
+    assert lua.eval('#BugLab:GetHistory()') == 1
+    lua.execute('NOW = NOW + 10; BugLab:OnChatLine("[Fremd] debug doppelt")')
+    assert lua.eval('#BugLab:GetHistory()') == 2
+    # Eigene Ausgaben im Chatfenster (ChatPrint) werden nie eingesammelt.
+    lua.execute('BugLab:ClearHistory(); BugLab.chatPrinting = true; BugLab:OnChatLine("debug von BugLab"); BugLab.chatPrinting = false')
+    assert lua.eval('#BugLab:GetHistory()') == 0
+    lua.execute('BugLab:OnLuaError({ message = "Interface/AddOns/MeinAddon/a.lua:5: kaputt", stack = "x\\ny" })')
+    assert lua.eval('BugLab:GetHistory()[1].s') == "MeinAddon" and lua.eval('BugLab:GetHistory()[1].l') == 4 and lua.eval('#BugLab:GetHistory()') == 3
+    lua.execute('BugLab:ClearHistory(); AdapterTest = { Debug = function() end }')
+    lua.execute("""
+        hooksecurefunc = function(t, name, f)
+            local orig = t[name]
+            t[name] = function(...) local r = orig(...); f(...); return r end
+        end
+        BugLab.db.profile.capture.adapters = "AdapterTest:Debug\\nNichtDa:Debug WARN"
+        BugLab:ApplyAdapters()
+        AdapterTest:Debug("Zone %s", "Elwynn")
+        AdapterTest.Debug("roh", "zwei")
+        BugLab.db.profile.capture.adapters = ""
+        BugLab:ApplyAdapters()
+        AdapterTest:Debug("stumm")
+    """)
+    assert lua.eval('#BugLab:GetHistory()') == 2 and lua.eval('BugLab:GetHistory()[1].m') == "Zone Elwynn" and lua.eval('BugLab:GetHistory()[1].s') == "AdapterTest"
+    assert lua.eval('BugLab:GetHistory()[2].m') == "roh zwei"
+    lua.execute('hooksecurefunc = function() end; BugLab:ClearHistory()')
     # Probes: Anmeldung, Parameter, Start/Stop, eigenes Log, Reiter erst mit Probe sichtbar.
     assert lua.eval('BugLab:GetProbe("BugLab", "lua-error") ~= nil') is True
     lua.execute("""

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.60-beta.1
+- Window: the minimize button of the main window (and its beetle) is removed again; only the chat window minimizes to the beetle.
+
+## 0.1.59-beta.1
+- Chat: after /reload the minimized state is restored more persistently (retries up to 8 s after login; re-minimizes if the game maximizes the window by itself). If the beetle is already shown but the window is visible too, the window is hidden again. A failure is logged as a warning in the Console.
+
+## 0.1.58-beta.1
+- Chat: fixed the minimized beetle position and the minimized state after /reload (see BUGFIX.md).
+
+## 0.1.57-beta.1
+- Chat: a minimized BugLab chat window stays minimized after /reload, and the beetle remembers where you put it (saved in the profile).
+
+## 0.1.56-beta.1
+- Chat: while the BugLab chat window is minimized, the beetle pulses when a new line is recorded, until the window is restored.
+- Capture: BugLab now collects messages from outside the API (new `Core/Integrations/Capture.lua`, options under General). Lua errors with call stack and blocked actions (taint) come through BugGrabber's callback, or an own error handler without BugGrabber.
+- Capture: lines of the default chat frame (e.g. `print`) are added to the Console when they match a filter. Filters are editable, one per line (default `debug`, case-insensitive; `lua:` pattern; `-` excludes). Lines that already came through the API are not recorded twice; BugLab's own chat lines go through `BugLab:ChatPrint` and are skipped.
+- Capture: adapters read the debug method of other addons (`Table:method [LEVEL]`, or `BugLab:HookLogger`).
+
+## 0.1.55-beta.1
+- Chat: a minimized BugLab chat window shows only the beetle instead of the Blizzard title bar; a click on the beetle restores the window.
+
+## 0.1.54-beta.1
+- Window: new minimize button next to the gear. The window then shrinks to just the beetle icon; a click on the beetle restores it. The beetle can be dragged, its position and the minimized state are saved in the profile.
+
 ## 0.1.53-beta.1
 - CI: the CurseForge game versions are read from the TOC `## Interface:` line (120105 becomes 12.1.5) and resolved to IDs through the CurseForge API. The repository variable `CURSEFORGE_GAME_VERSION_ID` is now optional and only overrides the detection.
 

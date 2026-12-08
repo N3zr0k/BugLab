@@ -34,6 +34,11 @@ Console-API ausführlich: `CONSOLE_API.md`, Probe-API: `PROBE_API.md`.
 | `BugLab:CanEditObject(obj)`, `ApplyEdit(obj, field, value)`, `ResetEdit(obj)` | eigene Frames ändern (`x`, `y`, `width`, `height`, `alpha`, `scale`); Blizzard-Frames und geschützte Frames im Kampf werden abgelehnt |
 | `BugLab:GetObjectsUnderMouse(ignore)` | alle sichtbaren Frames und Bereiche unter der Maus, oberster zuerst |
 | `BugLab:RegisterProbe(addon, key, def)`, `StartProbe`, `StopProbe`, `GetProbes` | Probes anmelden und steuern, Details in `PROBE_API.md` (`Core/API/Probe.lua`); `GetHistory("probe")` liest das Probe-Log |
+| `BugLab:ChatPrint(text)` | Ausgabe ins Standard-Chatfenster, die das Einsammeln ignoriert; für alle eigenen Chatzeilen von BugLab nutzen (`Core/Integrations/Capture.lua`) |
+| `BugLab:MatchesCaptureFilter(line, filterText)`, `SplitChatLine(line)` | Filter für Chatzeilen: ein Filter je Zeile, Text ohne Groß-/Kleinschreibung (Standard `debug`), `lua:Muster`, `-Text` schließt aus, `#` Kommentar; Quelle wird aus `[Addon]`, `<Addon>` oder `Addon:` gelesen, sonst `Chat` |
+| `BugLab:HookLogger(source, target, method, level)` | Adapter: liest jeden Aufruf von `target.method` (globale Tabelle, auch `A.B`) per `hooksecurefunc` mit und meldet ihn als `source`; wartet auf `ADDON_LOADED`, falls die Tabelle noch fehlt. Dieselbe Liste steht als Zeilen `Tabelle:Methode [STUFE]` in den Einstellungen (`ApplyAdapters()`) |
+| `BugLab:OnLuaError(err)` | nimmt `{message, stack}` auf (Quelle aus dem Pfad `AddOns/<Name>/`, sonst `Lua`); gespeist vom Rückruf `BugGrabber_BugGrabbed`, ohne BugGrabber von einem eigenen Fehlerhandler. `ADDON_ACTION_BLOCKED/FORBIDDEN` kommen als Warn |
+| Doppelungen | Alle Zeilen aus der API (`AddEntry`) merkt sich BugLab 3 Sekunden (`NoteApiLine`); eine Chatzeile mit demselben oder darin enthaltenem Text wird nicht noch einmal aufgenommen. Eigene Chatzeilen laufen über `ChatPrint` |
 | `BugLab:GetVisibleModules()` | aktivierte Module in Reihenfolge der Reiter |
 | `BugLab:HandleReloadKey(key)` | Tastenlogik für Strg+Umschalt+Alt+R = `ReloadUI()` (`Core/Reload.lua`) |
 | `BugLab:ModuleName(name)` | farbiger Modulname (`Bug` weiß, Rest BugLab-Blau) |

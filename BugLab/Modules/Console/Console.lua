@@ -126,6 +126,31 @@ function Console:GetChatFrame()
     end
     self.chatFrame = frame
     self.chatBuilding = nil
+    if frame and not self.minimizeHooked and FCF_MinimizeFrame then
+        self.minimizeHooked = true
+        hooksecurefunc("FCF_MinimizeFrame", function(minimized)
+            if minimized ~= self.chatFrame then return end
+            BugLab.db.profile.chatMinimized = true
+            pcall(self.StyleMinimizedChat, self, minimized)
+        end)
+        -- Nach /reload wieder minimieren. Blizzard setzt Chatfenster beim Login selbst zurück (auch das Maximieren),
+        -- deshalb gilt nur unser eigener Klick als "wiederhergestellt", und das Minimieren wird mehrfach versucht.
+        for _, delay in ipairs({ 0, 1, 2, 4, 8 }) do
+            C_Timer.After(delay, function() self:RestoreMinimizedChat() end)
+        end
+        -- Zeigt das Spiel das Fenster neben dem Käfer wieder an, wird es gleich wieder ausgeblendet.
+        frame:HookScript("OnShow", function()
+            if BugLab.db.profile.chatMinimized then C_Timer.After(0, function() self:RestoreMinimizedChat() end) end
+        end)
+        -- Maximiert Blizzard das Fenster von sich aus (unser Klick setzt vorher chatMinimized = false), wieder minimieren.
+        if FCF_MaximizeFrame then
+            hooksecurefunc("FCF_MaximizeFrame", function(maximized)
+                if maximized == self.chatFrame and BugLab.db.profile.chatMinimized then
+                    C_Timer.After(0, function() self:RestoreMinimizedChat() end)
+                end
+            end)
+        end
+    end
     self:ApplyChatFontSize()
     self:ReplayChat()
     return frame
@@ -161,6 +186,127 @@ function Console:AddHistoryButton(frame)
         BugLab:SelectTab("Console")
     end)
     return button
+end
+
+-- Minimiertes Chatfenster: statt der Blizzard-Leiste (Titel + Knopf) nur der Käfer. Ein Klick stellt das Fenster her.
+-- Blizzard legt die Leiste (frame.minFrame) beim ersten Minimieren an und nutzt sie danach weiter, deshalb wird sie nach
+-- jedem Minimieren neu bereinigt; unsere eigene Textur bleibt dabei stehen.
+local MIN_BEETLE_SIZE = 40
+local MIN_BEETLE_ICON = "BugLab_Beetle_Outlined_32"
+
+local function FindMinFrame(frame)
+    if frame.minFrame then return frame.minFrame end
+    local name = frame.GetName and frame:GetName()
+    return name and (_G[name .. "Minimized"] or _G[name .. "Min"]) or nil
+end
+
+local function SaveMinimizedChat(min)
+    local left, bottom = min:GetLeft(), min:GetBottom()
+    if not (left and bottom) then return end
+    local ratio = min:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    BugLab.db.profile.chatBeetle = { left = left * ratio, bottom = bottom * ratio }
+end
+
+function Console:StyleMinimizedChat(frame)
+    local min = FindMinFrame(frame)
+    if not min then return end
+    for _, region in ipairs({ min:GetRegions() }) do
+        if region ~= min.bugLabBeetle then region:Hide() end
+    end
+    for _, child in ipairs({ min:GetChildren() }) do child:Hide() end
+    if min.NineSlice then min.NineSlice:Hide() end
+
+    if not min.bugLabBeetle then
+        local icon = min:CreateTexture(nil, "ARTWORK")
+        icon:SetAllPoints()
+        icon:SetTexture(BugLab.MEDIA_PATH .. MIN_BEETLE_ICON)
+        min.bugLabBeetle = icon
+        local glow = min:CreateTexture(nil, "HIGHLIGHT")
+        glow:SetAllPoints()
+        glow:SetTexture(BugLab.MEDIA_PATH .. MIN_BEETLE_ICON)
+        glow:SetBlendMode("ADD")
+        min:RegisterForClicks("LeftButtonUp")
+        min:SetScript("OnClick", function()
+            BugLab.db.profile.chatMinimized = false
+            if FCF_MaximizeFrame then FCF_MaximizeFrame(frame) end
+        end)
+        min:HookScript("OnEnter", function(owner)
+            GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+            GameTooltip:SetText(BugLab.NAME_COLORED)
+            GameTooltip:AddLine(L["RESTORE_HINT"], 0.6, 0.6, 0.6, true)
+            GameTooltip:Show()
+        end)
+        min:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        -- Blizzard speichert die Position der Leiste nicht über /reload; BugLab merkt sie sich selbst.
+        -- Eigenes Ziehen statt der Blizzard-Skripte: so ist sicher, dass das Verschieben endet, bevor die Stelle gelesen wird.
+        min:SetMovable(true)
+        min:SetClampedToScreen(true)
+        min:RegisterForDrag("LeftButton")
+        min:SetScript("OnDragStart", min.StartMoving)
+        min:SetScript("OnDragStop", function(owner)
+            owner:StopMovingOrSizing()
+            SaveMinimizedChat(owner)
+        end)
+    end
+    min.bugLabBeetle:Show()
+    min:SetSize(MIN_BEETLE_SIZE, MIN_BEETLE_SIZE)
+    self:PlaceMinimizedChat(min)
+end
+
+-- War das Fenster zuletzt minimiert und ist es nicht (mehr), wird es minimiert; der Käfer sitzt an der gemerkten Stelle.
+function Console:RestoreMinimizedChat()
+    local frame = self.chatFrame
+    if not (frame and BugLab.db.profile.chatMinimized) then return end
+    local min = FindMinFrame(frame)
+    if min and min:IsShown() then
+        -- Die Leiste steht schon (vom Spiel oder von uns): nur der Käfer darf sichtbar sein, nicht zusätzlich das Fenster.
+        if not min.bugLabBeetle then pcall(self.StyleMinimizedChat, self, frame) end
+        if frame:IsShown() then
+            frame:Hide()
+            local name = frame.GetName and frame:GetName()
+            local tab = name and _G[name .. "Tab"]
+            if tab and tab.Hide then tab:Hide() end
+        end
+        return
+    end
+    local ok, err = pcall(FCF_MinimizeFrame, frame, "BOTTOM")
+    -- Schlägt es fehl, steht der Grund in der Console (Quelle BugLab:Console), auch ohne Debug-Option.
+    if not ok then BugLab:Log("BugLab:Console", L["CHAT_MINIMIZE_FAILED"]:format(tostring(err)), "WARN") end
+end
+
+
+-- Gemerkte Position des Käfers (frei auf dem Bildschirm, getrennt vom Chatfenster) wieder setzen.
+function Console:PlaceMinimizedChat(min)
+    local pos = BugLab.db.profile.chatBeetle
+    if not (pos and pos.left and pos.bottom) then return end
+    -- Gespeichert in Einheiten von UIParent (unabhängig vom Chatfenster und von der Skalierung der Leiste).
+    local ratio = UIParent:GetEffectiveScale() / min:GetEffectiveScale()
+    min:ClearAllPoints()
+    min:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", pos.left * ratio, pos.bottom * ratio)
+end
+
+-- Pulsieren: der minimierte Käfer blinkt weich, bis das Fenster wieder hergestellt wird. Eine neue Zeile in der Zwischenzeit
+-- startet nichts doppelt.
+function Console:PulseMinimizedChat()
+    local frame = self.chatFrame
+    local min = frame and FindMinFrame(frame)
+    if not (min and min.bugLabBeetle and min:IsShown()) then return end
+    if not min.bugLabPulse then
+        local group = min.bugLabBeetle:CreateAnimationGroup()
+        group:SetLooping("BOUNCE")
+        local fade = group:CreateAnimation("Alpha")
+        fade:SetFromAlpha(1)
+        fade:SetToAlpha(0.25)
+        fade:SetDuration(0.6)
+        fade:SetSmoothing("IN_OUT")
+        min.bugLabPulse = group
+        -- Beim Wiederherstellen (Leiste wird ausgeblendet) wieder voll sichtbar.
+        min:HookScript("OnHide", function(owner)
+            owner.bugLabPulse:Stop()
+            owner.bugLabBeetle:SetAlpha(1)
+        end)
+    end
+    if not min.bugLabPulse:IsPlaying() then min.bugLabPulse:Play() end
 end
 
 -- Reiter im Chatfenster (links neben dem Käfer): Debug und Probes.
@@ -250,6 +396,7 @@ function Console:OnChatEntry(entry, kind)
     local frame = self:GetChatFrame()
     if not (frame and frame.AddMessage) or fresh then return end
     if kind == self.chatKind then self:AddToChat(frame, entry) end
+    pcall(self.PulseMinimizedChat, self)
 end
 
 function Console:OnLogEntry(_, entry) self:OnChatEntry(entry, "console") end

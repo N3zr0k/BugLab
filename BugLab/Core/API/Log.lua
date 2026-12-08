@@ -40,6 +40,7 @@ function BugLab:AddEntry(source, text, level, kind)
         t = time(), s = tostring(source or "?"), m = tostring(text),
         i = isModule[source] and true or nil, l = self:LevelIndex(level),
     }
+    if self.NoteApiLine then self:NoteApiLine(entry.m) end
     local history = History(self, kind)
     if history then
         history[#history + 1] = entry

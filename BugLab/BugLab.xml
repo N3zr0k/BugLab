@@ -17,6 +17,7 @@
 	<Script file="Core\API\Syntax.lua"/>
 	<Script file="Core\Integrations\BugSack.lua"/>
 	<Script file="Core\Integrations\Prat.lua"/>
+	<Script file="Core\Integrations\Capture.lua"/>
 	<Script file="Core\Launcher\Minimap.lua"/>
 	<Script file="Core\Launcher\Compartment.lua"/>
 	<Script file="Core\Options.lua"/>

@@ -45,6 +45,10 @@ local DB_DEFAULTS = {
         chatFontSize = { console = 12, probe = 12 }, -- Schriftgröße des BugLab-Chatfensters je Log
         modules = { Console = true, Inspector = true, Gallery = true, Probe = true, Database = true },
         minimap = { hide = false, minimapPos = 180 }, -- Format von LibDBIcon
+        -- Einsammeln von außen (Core/Integrations/Capture.lua): Chatzeilen nach Filtern, Fehler, Adapter für fremde Logger
+        capture = { chat = true, errors = true, filters = "debug", adapters = "" },
+        chatMinimized = false, -- BugLab-Chatfenster ist auf den Käfer minimiert (bleibt über /reload)
+        -- chatBeetle = { left, bottom }: Position des Käfers des Chatfensters (UIParent-Einheiten)
     },
     global = { history = {}, probeHistory = {}, dbVars = {} }, -- Console- und Probe-Historie, profilübergreifend
 }
@@ -84,7 +88,7 @@ function BugLab:FormatVersion(baseHex)
 end
 
 function BugLab:Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage(self.NAME_COLORED .. " |cff999999" .. tostring(msg) .. "|r")
+    BugLab:ChatPrint(self.NAME_COLORED .. " |cff999999" .. tostring(msg) .. "|r")
 end
 
 -- Nur interne Diagnose; die Console (später) hängt sich hier ein.
@@ -112,6 +116,7 @@ function BugLab:OnEnable()
     self:WatchBugSack()
     self:RegisterMessage("BUGLAB_PROBE_REGISTERED", function() if self.window then self:RefreshWindow() end end)
     self:SetupMinimapButton()
+    self:SetupCapture()
     self:SetupCompartment()
     for _, name in ipairs(self.MODULES) do
         if self:GetModule(name, true) and not self:IsModuleEnabled(name) then
