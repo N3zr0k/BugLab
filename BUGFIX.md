@@ -1,5 +1,10 @@
 # Bugfixes
 
+## 0.1.61-beta.1
+- **Capture.lua:19 "attempt to index local 'text' (a secret string value, while execution tainted by 'BugLab')"** (Retail):
+  Der Chat-Hook las auch Zeilen, die das Spiel als geheimen Wert (secret string) führt, und zerlegte sie mit `gsub`.
+  Behebung: Geheime Werte werden mit `issecretvalue` erkannt und übersprungen (Chatzeilen, Fehlertexte, Adapter-Argumente);
+  der Hook läuft in `pcall`, damit nie ein Fehler in den Aufrufer zurückgegeben wird.
 ## 0.1.58-beta.1
 - **Minimiertes Chatfenster nach /reload:** Der Käfer saß an der falschen Stelle, und das Fenster war nach dem Neuladen wieder offen.
   Ursache: Die Position wurde mit Bezugspunkt und Versatz relativ zum Chatfenster gelesen, aber relativ zum Bildschirm wieder gesetzt.

@@ -13,6 +13,13 @@ local STACK_LINES = 6
 
 -- Hilfen ----------------------------------------------------------------------------------------------------------
 
+-- Retail (12.x) kennt "geheime" Werte (Taint-Schutz): Text daraus lässt sich nicht lesen, vergleichen oder zerlegen, jeder
+-- Zugriff wirft einen Fehler. Solche Zeilen werden nie eingesammelt.
+local issecret = _G.issecretvalue
+local function IsSecret(value)
+    return issecret ~= nil and issecret(value) == true
+end
+
 -- Farbcodes, Texturen und Links entfernen, damit Filter und Vergleich nur den sichtbaren Text sehen.
 local function Plain(text)
     text = tostring(text)
@@ -35,7 +42,7 @@ local recent = {} -- { t = Zeit, s = kleingeschriebener Klartext } der zuletzt �
 
 -- Wird von AddEntry für jede Zeile gerufen, die nicht selbst aus dem Einsammeln stammt.
 function BugLab:NoteApiLine(text)
-    if self.capturing then return end
+    if self.capturing or IsSecret(text) then return end
     local now = GetTime()
     recent[#recent + 1] = { t = now, s = Plain(text):lower() }
     while recent[1] and (now - recent[1].t > RECENT_SECONDS or #recent > RECENT_MAX) do table.remove(recent, 1) end
@@ -115,7 +122,8 @@ end
 
 function BugLab:OnChatLine(msg)
     local cfg = self.db and self.db.profile.capture
-    if not cfg or not cfg.chat or self.chatPrinting or self.capturing or type(msg) ~= "string" then return end
+    if not cfg or not cfg.chat or self.chatPrinting or self.capturing then return end
+    if type(msg) ~= "string" or IsSecret(msg) then return end
     if not self:MatchesCaptureFilter(msg, cfg.filters) then return end
     local source, text = self:SplitChatLine(msg)
     if text == "" or SeenViaApi(Plain(msg):lower()) or SeenViaApi(text:lower()) then return end
@@ -128,7 +136,7 @@ end
 
 -- err: { message, stack } (Form des BugGrabber-Eintrags). Quelle ist das Addon aus dem Pfad, sonst "Lua".
 function BugLab:OnLuaError(err)
-    if self.capturing or type(err) ~= "table" then return end
+    if self.capturing or type(err) ~= "table" or IsSecret(err.message) or IsSecret(err.stack) then return end
     local message = tostring(err.message or "?"):gsub("|", "||")
     local source = message:match("AddOns[\\/]([^\\/:]+)") or tostring(err.stack or ""):match("AddOns[\\/]([^\\/:]+)") or "Lua"
     self.capturing = true
@@ -200,9 +208,13 @@ end
 local function Format(owner, ...)
     local n = select("#", ...)
     local first = ...
-    local startAt = (first == owner) and 2 or 1 -- bei ":"-Aufrufen kommt die Tabelle als erstes Argument
+    local startAt = (not IsSecret(first) and first == owner) and 2 or 1 -- bei ":"-Aufrufen kommt die Tabelle als erstes Argument
     local args = {}
-    for i = startAt, n do args[#args + 1] = tostring((select(i, ...))) end
+    for i = startAt, n do
+        local v = select(i, ...)
+        -- Geheime Werte nicht anfassen (würden einen Fehler werfen); stattdessen ein Platzhalter.
+        args[#args + 1] = IsSecret(v) and "<secret>" or tostring(v)
+    end
     if #args > 1 and args[1]:find("%%") then
         local ok, text = pcall(string.format, unpack(args))
         if ok then return text end
@@ -217,8 +229,8 @@ local function TryHook(key, cfg)
     hooked[key] = true
     hooksecurefunc(owner, cfg.method, function(...)
         if not active[key] or BugLab.capturing then return end
-        local text = Format(owner, ...)
-        if text == "" then return end
+        local okFormat, text = pcall(Format, owner, ...)
+        if not okFormat or text == "" then return end
         BugLab.capturing = true
         pcall(BugLab.Log, BugLab, cfg.source, text, cfg.level)
         BugLab.capturing = false
@@ -263,7 +275,10 @@ function BugLab:SetupCapture()
     if self.captureSetup then return end
     self.captureSetup = true
     if DEFAULT_CHAT_FRAME and hooksecurefunc then
-        hooksecurefunc(DEFAULT_CHAT_FRAME, "AddMessage", function(_, msg) BugLab:OnChatLine(msg) end)
+        hooksecurefunc(DEFAULT_CHAT_FRAME, "AddMessage", function(_, msg)
+            -- Nie einen Fehler in den Aufrufer zurückgeben: das Chatfenster gehört dem Spiel.
+            pcall(BugLab.OnChatLine, BugLab, msg)
+        end)
     end
     SetupErrorCapture(self)
     self:RegisterEvent("ADDON_LOADED", RetryWaiting)

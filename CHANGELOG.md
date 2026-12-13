@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.61-beta.1
+- Retail: the capture no longer touches secret string values (taint protection of 12.x), so chat lines or call arguments that are secret are skipped. A failure inside the capture hook can no longer reach the code that printed the line.
+
 ## 0.1.60-beta.1
 - Window: the minimize button of the main window (and its beetle) is removed again; only the chat window minimizes to the beetle.
 
